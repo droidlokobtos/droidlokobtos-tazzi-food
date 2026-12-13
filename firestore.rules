@@ -1,0 +1,849 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Bloqueio global padrão (Zero-Trust)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // HELPERS GLOBAIS
+    // =========================================================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedAccount() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string &&
+             id.size() >= 1 &&
+             id.size() <= 128 &&
+             id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isOptString(data, key, minLen, maxLen) {
+      return !(key in data) ||
+             (data[key] is string && data[key].size() >= minLen && data[key].size() <= maxLen);
+    }
+
+    function isOptBool(data, key) {
+      return !(key in data) || data[key] is bool;
+    }
+
+    function isOptIntRange(data, key, minVal, maxVal) {
+      return !(key in data) ||
+             (data[key] is int && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    // Validação exaustiva de TODOS os elementos de listas de UIDs (até 10 itens)
+    function isUidEl(v, i) {
+      return v.size() <= i || (v[i] is string && v[i].size() >= 1 && v[i].size() <= 128 && v[i].matches('^[a-zA-Z0-9_\\-]+$'));
+    }
+
+    function isValidStaffUidList(v) {
+      return v is list &&
+             v.size() <= 10 &&
+             isUidEl(v, 0) && isUidEl(v, 1) && isUidEl(v, 2) && isUidEl(v, 3) && isUidEl(v, 4) &&
+             isUidEl(v, 5) && isUidEl(v, 6) && isUidEl(v, 7) && isUidEl(v, 8) && isUidEl(v, 9);
+    }
+
+    // Validação exaustiva de TODAS as permissões individuais (até 15 itens)
+    function isPermEl(v, i) {
+      return v.size() <= i || (v[i] is string && v[i].size() >= 3 && v[i].size() <= 60 && v[i].matches('^[a-z0-9_]+\\.[a-z0-9_]+$'));
+    }
+
+    function isValidPermissionList(v) {
+      return v is list &&
+             v.size() <= 15 &&
+             isPermEl(v, 0) && isPermEl(v, 1) && isPermEl(v, 2) && isPermEl(v, 3) && isPermEl(v, 4) &&
+             isPermEl(v, 5) && isPermEl(v, 6) && isPermEl(v, 7) && isPermEl(v, 8) && isPermEl(v, 9) &&
+             isPermEl(v, 10) && isPermEl(v, 11) && isPermEl(v, 12) && isPermEl(v, 13) && isPermEl(v, 14);
+    }
+
+    // =========================================================================
+    // RBAC ADMINISTRATIVO CONFIGURÁVEL (/administrators/{uid})
+    // =========================================================================
+
+    function adminDocPath(uid) {
+      return /databases/$(database)/documents/administrators/$(uid);
+    }
+
+    function isAdmMaster() {
+      let path = adminDocPath(request.auth.uid);
+      return isVerifiedAccount() &&
+             exists(path) &&
+             get(path).data.isActive == true &&
+             get(path).data.level == 'master' &&
+             get(path).data.rank == 0;
+    }
+
+    function hasAdminPermission(permission) {
+      let path = adminDocPath(request.auth.uid);
+      let adm = get(path).data;
+      return isVerifiedAccount() &&
+             exists(path) &&
+             adm.isActive == true && (
+               (adm.level == 'master' && adm.rank == 0) ||
+               (adm.permissions is list && permission in adm.permissions)
+             );
+    }
+
+    // =========================================================================
+    // VÍNCULO DE RESTAURANTE
+    // =========================================================================
+
+    function restaurantPath(restaurantId) {
+      return /databases/$(database)/documents/restaurants/$(restaurantId);
+    }
+
+    function isRestaurantOperatorByDoc(restData) {
+      return isSignedIn() && (
+        restData.ownerId == request.auth.uid ||
+        ('staffUids' in restData &&
+         restData.staffUids is list &&
+         request.auth.uid in restData.staffUids)
+      );
+    }
+
+    function isRestaurantOperator(restaurantId) {
+      let path = restaurantPath(restaurantId);
+      return isSignedIn() &&
+             isValidId(restaurantId) &&
+             exists(path) &&
+             isRestaurantOperatorByDoc(get(path).data);
+    }
+
+    function isRestaurantPubliclyVisible(restaurantId) {
+      let path = restaurantPath(restaurantId);
+      let rest = get(path).data;
+      return isValidId(restaurantId) &&
+             exists(path) &&
+             rest.isActive == true &&
+             rest.isApproved == true;
+    }
+
+    function isCatalogGlobalListOpen() {
+      let lockPath = /databases/$(database)/documents/system_catalog/visibility;
+      return !exists(lockPath) || get(lockPath).data.activeDeactivationCount == 0;
+    }
+
+    function isDenormalizedRestaurantOperator(docData) {
+      return isSignedIn() && (
+        ('restaurantOwnerId' in docData && docData.restaurantOwnerId == request.auth.uid) ||
+        ('restaurantStaffUids' in docData &&
+         docData.restaurantStaffUids is list &&
+         request.auth.uid in docData.restaurantStaffUids)
+      );
+    }
+
+    // =========================================================================
+    // VALIDADORES DE SCHEMA
+    // =========================================================================
+
+    function isValidUser(data, userId) {
+      return data.uid is string &&
+             data.uid == userId &&
+             data.displayName is string &&
+             data.displayName.size() >= 1 &&
+             data.displayName.size() <= 120 &&
+             isOptString(data, 'email', 3, 254) &&
+             isOptString(data, 'phone', 8, 25) &&
+             isOptString(data, 'photoUrl', 1, 500) &&
+             isOptString(data, 'defaultAddressId', 1, 128) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAddress(data) {
+      return data.street is string &&
+             data.street.size() >= 3 &&
+             data.street.size() <= 180 &&
+             isOptString(data, 'complement', 0, 120) &&
+             isOptString(data, 'label', 1, 40) &&
+             isOptString(data, 'neighborhood', 1, 80) &&
+             isOptString(data, 'city', 2, 80) &&
+             isOptString(data, 'state', 2, 40) &&
+             isOptString(data, 'postalCode', 5, 20) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRestaurantBase(data) {
+      return data.name is string &&
+             data.name.size() >= 2 &&
+             data.name.size() <= 120 &&
+             isValidId(data.ownerId) &&
+             data.categoryKey is string &&
+             data.categoryKey in ['CONTEMPORARY', 'ITALIAN', 'GRILL', 'JAPANESE', 'HEALTHY', 'BAKERY'] &&
+             data.isActive is bool &&
+             data.isApproved is bool &&
+             data.isOpenNow is bool &&
+             isOptString(data, 'subtitle', 0, 160) &&
+             isOptString(data, 'about', 0, 1000) &&
+             isOptString(data, 'imageUrl', 1, 500) &&
+             isOptBool(data, 'isFeatured') &&
+             isOptIntRange(data, 'prepTimeMin', 1, 240) &&
+             isOptIntRange(data, 'prepTimeMax', 1, 300) &&
+             isOptIntRange(data, 'deliveryFeeCents', 0, 50000) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidProductBase(data) {
+      return isValidId(data.restaurantId) &&
+             isValidId(data.restaurantOwnerId) &&
+             data.restaurantIsActive is bool &&
+             data.restaurantIsApproved is bool &&
+             data.name is string &&
+             data.name.size() >= 2 &&
+             data.name.size() <= 120 &&
+             data.priceCents is int &&
+             data.priceCents >= 1 &&
+             data.priceCents <= 10000000 &&
+             data.isActive is bool &&
+             data.isAvailable is bool &&
+             isOptString(data, 'sectionName', 1, 80) &&
+             isOptString(data, 'description', 0, 600) &&
+             isOptString(data, 'imageUrl', 1, 500) &&
+             isOptIntRange(data, 'prepTimeMinutes', 1, 240) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCategory(data) {
+      return data.key is string &&
+             data.key.size() >= 2 &&
+             data.key.size() <= 40 &&
+             data.name is string &&
+             data.name.size() >= 2 &&
+             data.name.size() <= 60 &&
+             data.displayOrder is int &&
+             data.displayOrder >= 0 &&
+             data.displayOrder <= 1000 &&
+             data.isActive is bool &&
+             isOptString(data, 'iconUrl', 1, 500) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidOrderStatus(status) {
+      return status in [
+        'pending_confirmation',
+        'accepted',
+        'preparing',
+        'ready_for_pickup',
+        'out_for_delivery',
+        'delivered',
+        'cancelled_by_customer',
+        'rejected_by_restaurant',
+        'cancelled_by_admin'
+      ];
+    }
+
+    function isTerminalOrderStatus(status) {
+      return status in [
+        'delivered',
+        'cancelled_by_customer',
+        'rejected_by_restaurant',
+        'cancelled_by_admin'
+      ];
+    }
+
+    function isValidOrderUpdateShape(data) {
+      return data.status is string &&
+             isValidOrderStatus(data.status) &&
+             isOptString(data, 'driverId', 1, 128) &&
+             isOptString(data, 'customerCancelReason', 0, 300) &&
+             isOptString(data, 'restaurantNotes', 0, 300) &&
+             isOptString(data, 'adminNotes', 0, 500) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDeliveryStatus(status) {
+      return status in [
+        'assigned',
+        'arrived_at_restaurant',
+        'picked_up',
+        'in_transit',
+        'delivered',
+        'delivery_issue',
+        'cancelled'
+      ];
+    }
+
+    function isValidDeliveryUpdateShape(data) {
+      return isValidId(data.driverId) &&
+             data.status is string &&
+             isValidDeliveryStatus(data.status) &&
+             (!('driverLat' in data) || (data.driverLat is number && data.driverLat >= -90 && data.driverLat <= 90)) &&
+             (!('driverLng' in data) || (data.driverLng is number && data.driverLng >= -180 && data.driverLng <= 180)) &&
+             isOptString(data, 'issueReason', 0, 300) &&
+             (!('deliveredAt' in data) || isValidTimestamp(data.deliveredAt)) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPromotion(data) {
+      return data.title is string &&
+             data.title.size() >= 2 &&
+             data.title.size() <= 120 &&
+             data.description is string &&
+             data.description.size() >= 2 &&
+             data.description.size() <= 400 &&
+             data.promotionType is string &&
+             data.promotionType in ['PERCENTAGE_DISCOUNT', 'SPECIAL_OFFER', 'COMBO'] &&
+             data.isSponsored is bool &&
+             data.isActive is bool &&
+             data.displayOrder is int &&
+             data.displayOrder >= 0 &&
+             data.displayOrder <= 1000 &&
+             isValidId(data.managedByAdminId) &&
+             isOptIntRange(data, 'discountPercent', 1, 95) &&
+             isOptIntRange(data, 'minSubtotalCents', 0, 10000000) &&
+             isOptIntRange(data, 'maxDiscountCents', 1, 10000000) &&
+             isOptIntRange(data, 'specialOfferPriceCents', 1, 10000000) &&
+             isOptIntRange(data, 'maxPromotionalUnits', 1, 99) &&
+             isOptIntRange(data, 'comboPriceCents', 1, 10000000) &&
+             isOptIntRange(data, 'maxCombosPerOrder', 1, 10) &&
+             (!('comboItems' in data) || (data.comboItems is list && data.comboItems.size() >= 1 && data.comboItems.size() <= 20)) &&
+             (!('startsAt' in data) || data.startsAt is timestamp) &&
+             (!('endsAt' in data) || data.endsAt is timestamp) &&
+             isOptString(data, 'displayPrice', 1, 40) &&
+             isOptString(data, 'imageUrl', 1, 500) &&
+             isOptString(data, 'targetRestaurantId', 1, 128) &&
+             isOptString(data, 'targetProductId', 1, 128) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAdministratorBase(data, adminId) {
+      return data.uid is string &&
+             data.uid == adminId &&
+             data.email is string &&
+             data.email.size() >= 3 &&
+             data.email.size() <= 254 &&
+             data.displayName is string &&
+             data.displayName.size() >= 2 &&
+             data.displayName.size() <= 120 &&
+             // Hierarquia configurável pelo ADM Master; rank 0 reservado exclusivamente ao 'master'
+             data.level is string &&
+             data.level.size() >= 2 &&
+             data.level.size() <= 50 &&
+             data.level.matches('^[a-z][a-z0-9_\\-]*$') &&
+             data.rank is int &&
+             (
+               (data.level == 'master' && data.rank == 0) ||
+               (data.level != 'master' && data.rank >= 1 && data.rank <= 1000)
+             ) &&
+             isOptString(data, 'roleLabel', 2, 80) &&
+             data.isActive is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // =========================================================================
+    // 1. USERS (CLIENTES E ENDEREÇOS)
+    // =========================================================================
+    match /users/{userId} {
+      allow get: if isSignedIn() &&
+                    isValidId(userId) &&
+                    (request.auth.uid == userId || hasAdminPermission('users.read'));
+      allow list: if hasAdminPermission('users.read');
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly([
+                         'uid', 'displayName', 'email', 'phone',
+                         'photoUrl', 'defaultAddressId', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUser(incoming(), userId);
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUser(incoming(), userId) &&
+                       incoming().uid == existing().uid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'email', 'phone', 'photoUrl', 'defaultAddressId', 'updatedAt'
+                       ]);
+
+      allow delete: if false;
+
+      match /addresses/{addressId} {
+        allow get: if isSignedIn() && isValidId(addressId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId;
+        allow create: if isSignedIn() &&
+                         isValidId(addressId) &&
+                         request.auth.uid == userId &&
+                         incoming().keys().hasAll(['street', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly([
+                           'street', 'complement', 'label', 'neighborhood',
+                           'city', 'state', 'postalCode', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidAddress(incoming());
+        allow update: if isSignedIn() &&
+                         isValidId(addressId) &&
+                         request.auth.uid == userId &&
+                         isValidAddress(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'street', 'complement', 'label', 'neighborhood',
+                           'city', 'state', 'postalCode', 'updatedAt'
+                         ]);
+        allow delete: if isSignedIn() && isValidId(addressId) && request.auth.uid == userId;
+      }
+    }
+
+    // =========================================================================
+    // 2. RESTAURANTS
+    // =========================================================================
+    match /restaurants/{restaurantId} {
+      allow get: if isValidId(restaurantId) && (
+        (existing().isActive == true && existing().isApproved == true) ||
+        isRestaurantOperatorByDoc(existing()) ||
+        hasAdminPermission('restaurants.read')
+      );
+
+      allow list: if (existing().isActive == true && existing().isApproved == true) ||
+                     isRestaurantOperatorByDoc(existing()) ||
+                     hasAdminPermission('restaurants.read');
+
+      allow create: if isValidId(restaurantId) &&
+                       hasAdminPermission('restaurants.write') &&
+                       incoming().keys().hasAll([
+                         'name', 'ownerId', 'staffUids', 'categoryKey', 'isActive',
+                         'isApproved', 'isOpenNow', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'name', 'ownerId', 'staffUids', 'categoryKey', 'subtitle',
+                         'about', 'imageUrl', 'isActive', 'isApproved', 'isOpenNow',
+                         'isFeatured', 'prepTimeMin', 'prepTimeMax', 'deliveryFeeCents',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidRestaurantBase(incoming()) &&
+                       isValidStaffUidList(incoming().staffUids);
+
+      allow update: if isValidId(restaurantId) &&
+                       isValidRestaurantBase(incoming()) &&
+                       incoming().createdAt == existing().createdAt && (
+        // Operador edita apenas dados operacionais da própria loja; não altera aprovação, dono nem staffUids
+        (
+          isRestaurantOperatorByDoc(existing()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().staffUids == existing().staffUids &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'subtitle', 'about', 'imageUrl', 'isOpenNow',
+            'prepTimeMin', 'prepTimeMax', 'updatedAt'
+          ])
+        ) ||
+        // Administrador com restaurants.write ou ADM Master (valida todos os elementos se alterar staffUids).
+        // isActive/isApproved só podem ser alterados via backend (setRestaurantPublicStatus) para
+        // garantir sincronização síncrona imediata com /products (inclusive >500 itens).
+        (
+          hasAdminPermission('restaurants.write') &&
+          incoming().isActive == existing().isActive &&
+          incoming().isApproved == existing().isApproved &&
+          (
+            incoming().staffUids == existing().staffUids ||
+            isValidStaffUidList(incoming().staffUids)
+          ) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'ownerId', 'staffUids', 'categoryKey', 'subtitle',
+            'about', 'imageUrl', 'isOpenNow',
+            'isFeatured', 'prepTimeMin', 'prepTimeMax', 'deliveryFeeCents', 'updatedAt'
+          ])
+        )
+      );
+
+      allow delete: if false;
+
+      match /private/{docId} {
+        allow get, list: if isRestaurantOperator(restaurantId) || hasAdminPermission('restaurants.read');
+        allow create, update, delete: if isAdmMaster() || hasAdminPermission('restaurants.write');
+      }
+    }
+
+    // =========================================================================
+    // 3. PRODUCTS (EXIBIÇÃO PÚBLICA VINCULADA AO STATUS DO RESTAURANTE + DISPONIBILIDADE)
+    // =========================================================================
+    match /products/{productId} {
+      allow get: if isValidId(productId) && (
+        (
+          existing().isActive == true &&
+          existing().isAvailable == true &&
+          existing().restaurantIsActive == true &&
+          existing().restaurantIsApproved == true &&
+          isRestaurantPubliclyVisible(existing().restaurantId)
+        ) ||
+        isDenormalizedRestaurantOperator(existing()) ||
+        isRestaurantOperator(existing().restaurantId) ||
+        hasAdminPermission('catalog.read')
+      );
+
+      // Listagem pública exige produto ativo/disponível e restaurante ativo/aprovado:
+      // - Consultas por restaurante verificam /restaurants/{id} ao vivo;
+      // - Consultas globais exigem também ausência de bloqueio ativo em /system_catalog/visibility,
+      //   fechando imediatamente qualquer exposição antes da conclusão de lotes (>500 produtos).
+      allow list: if (
+        existing().isActive == true &&
+        existing().isAvailable == true &&
+        existing().restaurantIsActive == true &&
+        existing().restaurantIsApproved == true &&
+        (
+          isRestaurantPubliclyVisible(existing().restaurantId) ||
+          isCatalogGlobalListOpen()
+        )
+      ) ||
+      isDenormalizedRestaurantOperator(existing()) ||
+      hasAdminPermission('catalog.read');
+
+      allow create: if isValidId(productId) &&
+                       incoming().keys().hasAll([
+                         'restaurantId', 'restaurantOwnerId', 'restaurantStaffUids',
+                         'restaurantIsActive', 'restaurantIsApproved',
+                         'name', 'priceCents', 'isActive', 'isAvailable',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'restaurantId', 'restaurantOwnerId', 'restaurantStaffUids',
+                         'restaurantIsActive', 'restaurantIsApproved',
+                         'name', 'sectionName', 'description', 'imageUrl',
+                         'priceCents', 'prepTimeMinutes', 'isActive', 'isAvailable',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidProductBase(incoming()) &&
+                       exists(restaurantPath(incoming().restaurantId)) &&
+                       incoming().restaurantOwnerId == get(restaurantPath(incoming().restaurantId)).data.ownerId &&
+                       incoming().restaurantStaffUids == get(restaurantPath(incoming().restaurantId)).data.staffUids &&
+                       incoming().restaurantIsActive == get(restaurantPath(incoming().restaurantId)).data.isActive &&
+                       incoming().restaurantIsApproved == get(restaurantPath(incoming().restaurantId)).data.isApproved &&
+                       (
+                         isRestaurantOperator(incoming().restaurantId) ||
+                         hasAdminPermission('catalog.write')
+                       );
+
+      allow update: if isValidId(productId) &&
+                       isValidProductBase(incoming()) &&
+                       incoming().restaurantId == existing().restaurantId &&
+                       incoming().restaurantOwnerId == existing().restaurantOwnerId &&
+                       incoming().createdAt == existing().createdAt && (
+        // Operador do restaurante: proibido alterar restaurantStaffUids e flags do restaurante
+        (
+          (isDenormalizedRestaurantOperator(existing()) || isRestaurantOperator(existing().restaurantId)) &&
+          incoming().restaurantStaffUids == existing().restaurantStaffUids &&
+          incoming().restaurantIsActive == existing().restaurantIsActive &&
+          incoming().restaurantIsApproved == existing().restaurantIsApproved &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'sectionName', 'description', 'imageUrl',
+            'priceCents', 'prepTimeMinutes', 'isActive', 'isAvailable', 'updatedAt'
+          ])
+        ) ||
+        // Administrador de catálogo: exige paridade com o documento oficial do restaurante
+        (
+          hasAdminPermission('catalog.write') &&
+          exists(restaurantPath(incoming().restaurantId)) &&
+          incoming().restaurantStaffUids == get(restaurantPath(incoming().restaurantId)).data.staffUids &&
+          incoming().restaurantIsActive == get(restaurantPath(incoming().restaurantId)).data.isActive &&
+          incoming().restaurantIsApproved == get(restaurantPath(incoming().restaurantId)).data.isApproved &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'restaurantStaffUids', 'restaurantIsActive', 'restaurantIsApproved',
+            'name', 'sectionName', 'description', 'imageUrl',
+            'priceCents', 'prepTimeMinutes', 'isActive', 'isAvailable', 'updatedAt'
+          ])
+        )
+      );
+
+      allow delete: if isValidId(productId) && (
+        isDenormalizedRestaurantOperator(existing()) ||
+        isRestaurantOperator(existing().restaurantId) ||
+        hasAdminPermission('catalog.write')
+      );
+    }
+
+    // =========================================================================
+    // 4. CATEGORIES
+    // =========================================================================
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId) &&
+                    (existing().isActive == true || hasAdminPermission('catalog.read'));
+      allow list: if existing().isActive == true || hasAdminPermission('catalog.read');
+
+      allow create: if isValidId(categoryId) &&
+                       hasAdminPermission('catalog.write') &&
+                       incoming().keys().hasAll([
+                         'key', 'name', 'displayOrder', 'isActive', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'key', 'name', 'displayOrder', 'isActive', 'iconUrl', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidCategory(incoming());
+
+      allow update: if isValidId(categoryId) &&
+                       hasAdminPermission('catalog.write') &&
+                       isValidCategory(incoming()) &&
+                       incoming().key == existing().key &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'displayOrder', 'isActive', 'iconUrl', 'updatedAt'
+                       ]);
+
+      allow delete: if isValidId(categoryId) && isAdmMaster();
+    }
+
+    // =========================================================================
+    // 5. ORDERS (CRIAÇÃO E CÁLCULOS FINANCEIROS NO BACKEND)
+    // =========================================================================
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isSignedIn() && (
+        existing().customerId == request.auth.uid ||
+        isDenormalizedRestaurantOperator(existing()) ||
+        ('driverId' in existing() && existing().driverId == request.auth.uid) ||
+        hasAdminPermission('orders.read')
+      );
+
+      allow list: if isSignedIn() && (
+        existing().customerId == request.auth.uid ||
+        isDenormalizedRestaurantOperator(existing()) ||
+        ('driverId' in existing() && existing().driverId == request.auth.uid) ||
+        hasAdminPermission('orders.read')
+      );
+
+      allow create: if false;
+
+      allow update: if isValidId(orderId) &&
+                       isSignedIn() &&
+                       isValidOrderUpdateShape(incoming()) &&
+                       incoming().customerId == existing().customerId &&
+                       incoming().restaurantId == existing().restaurantId &&
+                       incoming().restaurantOwnerId == existing().restaurantOwnerId &&
+                       incoming().restaurantStaffUids == existing().restaurantStaffUids &&
+                       incoming().subtotalCents == existing().subtotalCents &&
+                       incoming().deliveryFeeCents == existing().deliveryFeeCents &&
+                       incoming().discountCents == existing().discountCents &&
+                       incoming().totalCents == existing().totalCents &&
+                       (
+                         (!('driverId' in existing()) && !('driverId' in incoming())) ||
+                         ('driverId' in existing() && 'driverId' in incoming() && incoming().driverId == existing().driverId)
+                       ) &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (
+                           existing().customerId == request.auth.uid &&
+                           existing().status == 'pending_confirmation' &&
+                           incoming().status == 'cancelled_by_customer' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'status', 'customerCancelReason', 'updatedAt'
+                           ])
+                         ) ||
+                         (
+                           !isTerminalOrderStatus(existing().status) &&
+                           (isDenormalizedRestaurantOperator(existing()) || isRestaurantOperator(existing().restaurantId)) &&
+                           (
+                             (existing().status == 'pending_confirmation' && incoming().status in ['accepted', 'rejected_by_restaurant']) ||
+                             (existing().status == 'accepted' && incoming().status == 'preparing') ||
+                             (existing().status == 'preparing' && incoming().status == 'ready_for_pickup')
+                           ) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'status', 'restaurantNotes', 'updatedAt'
+                           ])
+                         ) ||
+                         (
+                           hasAdminPermission('orders.write') &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'status', 'adminNotes', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if false;
+
+      match /events/{eventId} {
+        allow get, list: if isSignedIn() && (
+          get(/databases/$(database)/documents/orders/$(orderId)).data.customerId == request.auth.uid ||
+          isDenormalizedRestaurantOperator(get(/databases/$(database)/documents/orders/$(orderId)).data) ||
+          hasAdminPermission('orders.read')
+        );
+        allow create, update, delete: if false;
+      }
+    }
+
+    // =========================================================================
+    // 6. DELIVERIES
+    // =========================================================================
+    match /deliveries/{deliveryId} {
+      allow get: if isValidId(deliveryId) && isSignedIn() && (
+        existing().driverId == request.auth.uid ||
+        existing().customerId == request.auth.uid ||
+        isDenormalizedRestaurantOperator(existing()) ||
+        hasAdminPermission('deliveries.read') ||
+        hasAdminPermission('orders.read')
+      );
+
+      allow list: if isSignedIn() && (
+        existing().driverId == request.auth.uid ||
+        existing().customerId == request.auth.uid ||
+        isDenormalizedRestaurantOperator(existing()) ||
+        hasAdminPermission('deliveries.read') ||
+        hasAdminPermission('orders.read')
+      );
+
+      allow create: if false;
+
+      allow update: if isValidId(deliveryId) &&
+                       isSignedIn() &&
+                       isValidDeliveryUpdateShape(incoming()) &&
+                       incoming().orderId == existing().orderId &&
+                       incoming().customerId == existing().customerId &&
+                       incoming().restaurantId == existing().restaurantId &&
+                       incoming().restaurantOwnerId == existing().restaurantOwnerId &&
+                       incoming().restaurantStaffUids == existing().restaurantStaffUids &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (
+                           existing().driverId == request.auth.uid &&
+                           incoming().driverId == existing().driverId &&
+                           existing().status in ['assigned', 'arrived_at_restaurant', 'picked_up', 'in_transit'] &&
+                           (
+                             (existing().status == 'assigned' && incoming().status in ['assigned', 'arrived_at_restaurant', 'delivery_issue']) ||
+                             (existing().status == 'arrived_at_restaurant' && incoming().status in ['arrived_at_restaurant', 'picked_up', 'delivery_issue']) ||
+                             (existing().status == 'picked_up' && incoming().status in ['picked_up', 'in_transit', 'delivery_issue']) ||
+                             (existing().status == 'in_transit' && incoming().status in ['in_transit', 'delivered', 'delivery_issue'])
+                           ) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'status', 'driverLat', 'driverLng', 'issueReason', 'deliveredAt', 'updatedAt'
+                           ])
+                         ) ||
+                         (
+                           hasAdminPermission('deliveries.write') &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'driverId', 'status', 'issueReason', 'deliveredAt', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // 7. PROMOTIONS
+    // =========================================================================
+    match /promotions/{promotionId} {
+      allow get: if isValidId(promotionId) &&
+                    (existing().isActive == true || hasAdminPermission('promotions.read'));
+      allow list: if existing().isActive == true || hasAdminPermission('promotions.read');
+
+      allow create: if isValidId(promotionId) &&
+                       hasAdminPermission('promotions.write') &&
+                       incoming().managedByAdminId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'title', 'description', 'promotionType', 'isSponsored',
+                         'isActive', 'displayOrder', 'managedByAdminId', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'title', 'description', 'promotionType', 'discountPercent',
+                         'minSubtotalCents', 'maxDiscountCents', 'specialOfferPriceCents',
+                         'maxPromotionalUnits', 'comboPriceCents', 'comboItems',
+                         'maxCombosPerOrder', 'startsAt', 'endsAt',
+                         'displayPrice', 'imageUrl', 'isSponsored', 'isActive',
+                         'displayOrder', 'targetRestaurantId', 'targetProductId',
+                         'managedByAdminId', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidPromotion(incoming());
+
+      allow update: if isValidId(promotionId) &&
+                       hasAdminPermission('promotions.write') &&
+                       incoming().managedByAdminId == request.auth.uid &&
+                       isValidPromotion(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'title', 'description', 'promotionType', 'discountPercent',
+                         'minSubtotalCents', 'maxDiscountCents', 'specialOfferPriceCents',
+                         'maxPromotionalUnits', 'comboPriceCents', 'comboItems',
+                         'maxCombosPerOrder', 'startsAt', 'endsAt',
+                         'displayPrice', 'imageUrl', 'isSponsored', 'isActive',
+                         'displayOrder', 'targetRestaurantId', 'targetProductId',
+                         'managedByAdminId', 'updatedAt'
+                       ]);
+
+      allow delete: if isValidId(promotionId) && hasAdminPermission('promotions.write');
+    }
+
+    // =========================================================================
+    // 8. ADMINISTRATORS (HIERARQUIA CONFIGURÁVEL PELO ADM MASTER)
+    // Contas 'master' são protegidas por transação atômica no backend para
+    // impedir remoção/desativação/rebaixamento do último ADM Master ativo.
+    // =========================================================================
+    match /administrators/{adminId} {
+      allow get: if isVerifiedAccount() && isValidId(adminId) && (
+        (request.auth.uid == adminId && existing().isActive == true) ||
+        hasAdminPermission('admins.read')
+      );
+      allow list: if hasAdminPermission('admins.read');
+
+      allow create: if isValidId(adminId) &&
+                       isAdmMaster() &&
+                       incoming().level != 'master' &&
+                       incoming().rank >= 1 &&
+                       incoming().keys().hasAll([
+                         'uid', 'email', 'displayName', 'level', 'rank',
+                         'isActive', 'permissions', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'uid', 'email', 'displayName', 'level', 'rank', 'roleLabel',
+                         'isActive', 'permissions', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidAdministratorBase(incoming(), adminId) &&
+                       isValidPermissionList(incoming().permissions);
+
+      allow update: if isValidId(adminId) &&
+                       isAdmMaster() &&
+                       existing().level != 'master' &&
+                       incoming().level != 'master' &&
+                       isValidAdministratorBase(incoming(), adminId) &&
+                       (
+                         incoming().permissions == existing().permissions ||
+                         isValidPermissionList(incoming().permissions)
+                       ) &&
+                       incoming().uid == existing().uid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'email', 'displayName', 'level', 'rank', 'roleLabel',
+                         'isActive', 'permissions', 'updatedAt'
+                       ]);
+
+      allow delete: if isValidId(adminId) &&
+                       isAdmMaster() &&
+                       request.auth.uid != adminId &&
+                       existing().level != 'master';
+    }
+
+    // =========================================================================
+    // 9. AUDIT LOGS (IMUTÁVEL / SOMENTE BACKEND)
+    // =========================================================================
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && hasAdminPermission('audit.read');
+      allow list: if hasAdminPermission('audit.read');
+      allow create, update, delete: if false;
+    }
+  }
+}

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="tazzi_background">#FF101722</color>
+    <color name="tazzi_navy">#FF173B70</color>
+    <color name="tazzi_accent">#FF4C91E8</color>
+    <color name="tazzi_white">#FFFFFFFF</color>
+</resources>

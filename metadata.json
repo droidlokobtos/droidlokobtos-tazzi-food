@@ -1,0 +1,6 @@
+{
+  "name": "Tazzi Food",
+  "description": "Plataforma profissional de delivery de alimentos com arquitetura escalável e identidade visual premium.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

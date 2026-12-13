@@ -1,0 +1,274 @@
+<resources>
+    <string name="app_name">Tazzi Food</string>
+
+    <!-- Brand & Splash -->
+    <string name="brand_name_primary">TAZZI</string>
+    <string name="brand_name_secondary">FOOD</string>
+    <string name="brand_full_name">TAZZI FOOD</string>
+    <string name="splash_tagline">EXCELÊNCIA EM DELIVERY GASTRONÔMICO</string>
+    <string name="splash_continue_action">Acessar marketplace</string>
+
+    <!-- Bottom Navigation (5 items) -->
+    <string name="nav_home">Início</string>
+    <string name="nav_search">Buscar</string>
+    <string name="nav_orders">Pedidos</string>
+    <string name="nav_favorites">Favoritos</string>
+    <string name="nav_profile">Perfil</string>
+
+    <!-- Content Descriptions -->
+    <string name="cd_back_button">Voltar</string>
+    <string name="cd_brand_logo">Logotipo Tazzi Food</string>
+    <string name="cd_hero_image">Apresentação gastronômica Tazzi Food</string>
+    <string name="cd_cart_button">Abrir carrinho de compras</string>
+    <string name="cd_favorite_toggle">Alternar favorito</string>
+    <string name="cd_address_selector">Selecionar endereço de entrega</string>
+
+    <!-- Address Bar & Modal -->
+    <string name="address_eyebrow">ENTREGAR EM</string>
+    <string name="address_placeholder">Definir endereço de entrega</string>
+    <string name="address_sheet_title">Endereço de entrega</string>
+    <string name="address_sheet_subtitle">Informe o endereço para exibição na barra superior enquanto a geolocalização em nuvem é integrada.</string>
+    <string name="address_field_label">Logradouro e número</string>
+    <string name="address_field_hint">Ex.: Av. Principal, 240</string>
+    <string name="address_complement_label">Bairro ou complemento (opcional)</string>
+    <string name="address_complement_hint">Ex.: Centro, Apto 12</string>
+    <string name="address_save_action">Aplicar endereço</string>
+    <string name="address_clear_action">Limpar</string>
+
+    <!-- Search Bar -->
+    <string name="home_search_placeholder">Buscar restaurantes ou pratos</string>
+    <string name="search_screen_title">Buscar no Marketplace</string>
+    <string name="search_results_header">Resultados da vitrine</string>
+    <string name="search_empty_title">Nenhum item correspondente</string>
+    <string name="search_empty_body">Tente ajustar os termos de pesquisa ou selecionar outra categoria gastronômica.</string>
+
+    <!-- Categories -->
+    <string name="cat_all">Todas</string>
+    <string name="cat_contemporary">Contemporânea</string>
+    <string name="cat_italian">Italiana</string>
+    <string name="cat_grill">Grelhados</string>
+    <string name="cat_japanese">Japonesa</string>
+    <string name="cat_healthy">Saudável</string>
+    <string name="cat_bakery">Padaria Artesanal</string>
+
+    <!-- Offers & Promotions Section -->
+    <string name="home_offers_section_title">Ofertas e promoções</string>
+    <string name="home_offers_section_subtitle">Demonstração estrutural gerenciável pelo painel administrativo.</string>
+    <string name="offers_badge">OFERTAS ESPECIAIS · DEMO</string>
+    <string name="offers_title">Condições especiais e destaques</string>
+    <string name="offers_subtitle">Espaço principal para campanhas, descontos e combos publicados pelo ADM Master via Cloud Firestore.</string>
+    <string name="offers_cta">Ver oferta em destaque</string>
+
+    <string name="promo_sponsored_tag">Patrocinado</string>
+    <string name="promo_demo_tag">Demonstração</string>
+    <string name="promo_badge_discount_demo">DESCONTO % · DEMO</string>
+    <string name="promo_badge_combo_demo">COMBO · DEMO</string>
+    <string name="promo_badge_special_demo">OFERTA ESPECIAL · DEMO</string>
+
+    <string name="promo_discount_title">Desconto Percentual</string>
+    <string name="promo_discount_desc">Modelo para redução percentual cadastrada pelo estabelecimento ou ADM Master.</string>
+    <string name="promo_combo_title">Combo Selecionado</string>
+    <string name="promo_combo_desc">Combinação estrutural de pratos com acesso direto ao restaurante parceiro.</string>
+    <string name="promo_sponsored_title">Campanha Patrocinada</string>
+    <string name="promo_sponsored_desc">Posição reservada para campanhas impulsionadas com identificação discreta.</string>
+    <string name="promo_seasonal_title">Oferta Especial de Cardápio</string>
+    <string name="promo_seasonal_desc">Destaque sazonal conectado diretamente ao item correspondente no cardápio.</string>
+
+    <string name="sponsored_slot_eyebrow">CAMPANHAS PATROCINADAS</string>
+    <string name="sponsored_slot_title">Espaço preparado para parceiros em destaque</string>
+    <string name="sponsored_slot_desc">Campanhas patrocinadas e regras de exibição serão ativadas e gerenciadas pelo ADM Master no painel administrativo.</string>
+    <string name="sponsored_slot_cta">Abrir parceiro modelo</string>
+
+    <!-- Home Sections -->
+    <string name="home_categories_title">Categorias gastronômicas</string>
+    <string name="home_featured_title">Em destaque na plataforma</string>
+    <string name="home_nearby_title">Próximos ao endereço</string>
+    <string name="home_showcase_notice">Exibição estrutural de vitrine — sem dados comerciais fictícios.</string>
+
+    <!-- Showcase Metrics (Honest Non-Fabricated Labels) -->
+    <string name="metric_rating_pending">Avaliação —</string>
+    <string name="metric_eta_dynamic">Prazo dinâmico</string>
+    <string name="metric_delivery_calculated">Entrega sob cálculo</string>
+    <string name="metric_price_catalog">Preço via catálogo</string>
+    <string name="metric_prep_dynamic">Preparo sob demanda</string>
+    <string name="showcase_tag_model">MODELO DE VITRINE</string>
+
+    <!-- Showcase Restaurants (Clearly Labeled Structural Models) -->
+    <string name="rest_contemporary_name">Cozinha Autoral</string>
+    <string name="rest_contemporary_subtitle">Modelo de vitrine · Gastronomia contemporânea</string>
+    <string name="rest_contemporary_about">Estrutura preparada para apresentar restaurantes de culinária autoral com informações de origem, horário de funcionamento e métricas sincronizadas em tempo real.</string>
+
+    <string name="rest_artisan_name">Fornaria Artesanal</string>
+    <string name="rest_artisan_subtitle">Modelo de vitrine · Massas e forno a lenha</string>
+    <string name="rest_artisan_about">Layout dedicado a estabelecimentos especializados em fermentação natural e preparo artesanal, com organização por seções de cardápio.</string>
+
+    <string name="rest_grill_name">Brasa e Cortes</string>
+    <string name="rest_grill_subtitle">Modelo de vitrine · Grelhados selecionados</string>
+    <string name="rest_grill_about">Modelo estrutural para casas de grelhados e cortes nobres, pronto para receber tempo de preparo dinâmico e opções de acompanhamento.</string>
+
+    <string name="rest_executive_name">Mesa Equilibrada</string>
+    <string name="rest_executive_subtitle">Modelo de vitrine · Bowls e cozinha saudável</string>
+    <string name="rest_executive_about">Espaço reservado para operações focadas em preparações leves e sazonais, com filtros nutricionais integráveis ao Firestore.</string>
+
+    <!-- Showcase Menu Sections & Dishes -->
+    <string name="menu_section_signatures">Pratos em Destaque</string>
+    <string name="menu_section_classics">Seleção da Cozinha</string>
+
+    <string name="dish_contemporary_01_name">Prato Autoral de Temporada</string>
+    <string name="dish_contemporary_01_desc">Apresentação estrutural para prato principal contemporâneo com guarnição sazonal e redução da casa.</string>
+    <string name="dish_contemporary_02_name">Degustação do Chef</string>
+    <string name="dish_contemporary_02_desc">Espaço reservado para prato especial do dia com ficha técnica e alérgenos carregados da nuvem.</string>
+
+    <string name="dish_artisan_01_name">Focaccia de Fermentação Lenta</string>
+    <string name="dish_artisan_01_desc">Modelo de item artesanal assado em alta temperatura, pronto para seleção de tamanho e adicionais reais.</string>
+    <string name="dish_artisan_02_name">Massa Fresca da Casa</string>
+    <string name="dish_artisan_02_desc">Estrutura de produto configurada para exibir ingredientes, observações e preço oficial do parceiro.</string>
+
+    <string name="dish_grill_01_name">Corte Grelhado na Brasa</string>
+    <string name="dish_grill_01_desc">Item demonstrativo de vitrine com suporte a escolha de ponto e acompanhamentos configurados pelo restaurante.</string>
+    <string name="dish_grill_02_name">Legumes Tostados e Ervas</string>
+    <string name="dish_grill_02_desc">Acompanhamento preparado para integração com modificadores dinâmicos do cardápio.</string>
+
+    <string name="dish_healthy_01_name">Bowl Sazonal Completo</string>
+    <string name="dish_healthy_01_desc">Modelo de prato equilibrado com base proteica, grãos integrais e molho preparado na hora.</string>
+    <string name="dish_healthy_02_name">Salada de Folhas Nobres</string>
+    <string name="dish_healthy_02_desc">Estrutura de entrada fresca preparada para detalhamento nutricional e personalização.</string>
+
+    <!-- Restaurant Details & Menu Screens -->
+    <string name="restaurant_details_title">Detalhes do Restaurante</string>
+    <string name="restaurant_about_title">Sobre o estabelecimento</string>
+    <string name="restaurant_delivery_info_title">Informações de entrega</string>
+    <string name="restaurant_open_menu_cta">Ver cardápio completo</string>
+    <string name="menu_screen_title">Cardápio</string>
+    <string name="menu_view_cart_cta">Ver carrinho</string>
+
+    <!-- Product Details Screen -->
+    <string name="product_details_title">Detalhes do Produto</string>
+    <string name="product_notes_label">Observações para a cozinha (opcional)</string>
+    <string name="product_notes_hint">Ex.: Sem molho à parte, ponto da preferência</string>
+    <string name="product_quantity_label">Quantidade</string>
+    <string name="product_add_to_cart">Adicionar ao carrinho</string>
+
+    <!-- Cart Screen -->
+    <string name="cart_screen_title">Carrinho de Compras</string>
+    <string name="cart_empty_title">Seu carrinho está vazio</string>
+    <string name="cart_empty_body">Explore os estabelecimentos na vitrine inicial e adicione itens para visualizar a estrutura da sacola.</string>
+    <string name="cart_explore_cta">Explorar restaurantes</string>
+    <string name="cart_summary_title">Resumo da seleção</string>
+    <string name="cart_items_count">Itens selecionados</string>
+    <string name="cart_subtotal_label">Valores e taxas</string>
+    <string name="cart_subtotal_value">Calculados na ativação do catálogo</string>
+    <string name="cart_payment_notice_title">Etapa sem cobrança fictícia</string>
+    <string name="cart_payment_notice_body">Esta versão organiza o fluxo completo da sacola sem simular pagamentos ou transações financeiras.</string>
+    <string name="cart_clear_action">Limpar carrinho</string>
+
+    <!-- Orders & Tracking Screen -->
+    <string name="orders_screen_title">Pedidos e Acompanhamento</string>
+    <string name="orders_live_status_title">Nenhum pedido ativo no momento</string>
+    <string name="orders_live_status_body">Quando o Cloud Firestore estiver conectado ao catálogo operacional, seus pedidos reais e atualizações aparecerão aqui em tempo real.</string>
+    <string name="orders_tracking_preview_title">Fluxo de acompanhamento</string>
+    <string name="orders_tracking_preview_subtitle">Etapas operacionais previstas para cada pedido na plataforma.</string>
+    <string name="tracking_step_1_title">Pedido recebido</string>
+    <string name="tracking_step_1_desc">Validação inicial junto ao estabelecimento parceiro.</string>
+    <string name="tracking_step_2_title">Em preparo</string>
+    <string name="tracking_step_2_desc">Cozinha dedicada preparando e conferindo os itens selecionados.</string>
+    <string name="tracking_step_3_title">Saiu para entrega</string>
+    <string name="tracking_step_3_desc">Despacho monitorado em rota até o endereço informado.</string>
+    <string name="tracking_step_4_title">Entregue</string>
+    <string name="tracking_step_4_desc">Conclusão confirmada no destino com histórico salvo na conta.</string>
+
+    <!-- Favorites Screen -->
+    <string name="favorites_screen_title">Favoritos</string>
+    <string name="favorites_empty_title">Nenhum estabelecimento salvo</string>
+    <string name="favorites_empty_body">Toque no ícone de favorito nos cartões de restaurante para manter seus preferidos em acesso rápido.</string>
+
+    <!-- Profile & Access Area -->
+    <string name="profile_screen_title">Perfil do Cliente</string>
+    <string name="profile_access_title">Acesse sua conta TAZZI FOOD</string>
+    <string name="profile_access_subtitle">Entre para acompanhar pedidos, gerenciar endereços e sincronizar seus favoritos com segurança.</string>
+    <string name="profile_btn_sign_in">Entrar</string>
+    <string name="profile_btn_create_account">Criar conta</string>
+    <string name="profile_btn_google_sign_in">Entrar com Google</string>
+    <string name="profile_btn_sign_out">Encerrar sessão</string>
+    <string name="profile_address_title">Endereço atual</string>
+    <string name="profile_address_edit">Alterar</string>
+    <string name="profile_shortcuts_title">Acesso rápido</string>
+    <string name="profile_shortcut_orders">Acompanhamento de pedidos</string>
+    <string name="profile_shortcut_cart">Carrinho de compras</string>
+    <string name="profile_shortcut_architecture">Arquitetura e prontidão Firebase</string>
+
+    <!-- Auth Dialogs & Validation -->
+    <string name="auth_dialog_sign_in_title">Entrar na conta</string>
+    <string name="auth_dialog_sign_up_title">Criar conta</string>
+    <string name="auth_dialog_reset_title">Recuperar senha</string>
+    <string name="auth_field_name">Nome completo</string>
+    <string name="auth_field_email">E-mail</string>
+    <string name="auth_field_password">Senha</string>
+    <string name="auth_forgot_password">Esqueci minha senha</string>
+    <string name="auth_send_reset">Enviar e-mail de recuperação</string>
+    <string name="auth_cancel">Cancelar</string>
+    <string name="auth_error_invalid_name">Informe seu nome completo (mínimo 2 caracteres).</string>
+    <string name="auth_error_invalid_email">Informe um endereço de e-mail válido.</string>
+    <string name="auth_error_invalid_password">A senha deve ter pelo menos 6 caracteres.</string>
+    <string name="auth_error_firebase_not_configured">Arquivo google-services.json não encontrado em app/google-services.json. Adicione o arquivo do projeto Firebase tazzi-food para concluir a conexão.</string>
+    <string name="auth_error_google_client_id_missing">Web Client ID não encontrado no google-services.json. Verifique se o login com Google está configurado no projeto tazzi-food.</string>
+    <string name="auth_error_google_no_credential">Nenhuma conta Google disponível neste dispositivo para seleção.</string>
+    <string name="auth_error_google_unexpected">Não foi possível validar a credencial Google selecionada.</string>
+    <string name="auth_error_google_no_activity">Contexto de tela indisponível para abrir a seleção de conta Google.</string>
+    <string name="auth_error_email_invalid">O endereço de e-mail informado não é válido.</string>
+    <string name="auth_error_wrong_credentials">E-mail ou senha incorretos.</string>
+    <string name="auth_error_user_not_found">Nenhuma conta encontrada com este e-mail.</string>
+    <string name="auth_error_user_disabled">Esta conta foi desativada.</string>
+    <string name="auth_error_email_in_use">Este e-mail já está cadastrado.</string>
+    <string name="auth_error_weak_password">A senha deve ser mais forte (mínimo de 6 caracteres).</string>
+    <string name="auth_error_too_many_requests">Muitas tentativas seguidas. Aguarde alguns instantes.</string>
+    <string name="auth_error_provider_disabled">Método de autenticação não ativado no Console do Firebase (projeto tazzi-food).</string>
+    <string name="auth_error_network">Sem conexão com a internet. Verifique sua rede e tente novamente.</string>
+    <string name="auth_error_generic">Não foi possível concluir a autenticação. Tente novamente.</string>
+    <string name="auth_reset_sent">E-mail de recuperação enviado. Verifique sua caixa de entrada e spam.</string>
+    <string name="profile_firebase_pending_notice">SDK Firebase configurado. Aguardando app/google-services.json (projeto tazzi-food) para ativar a conexão.</string>
+    <string name="profile_firebase_ready_notice">Conectado ao projeto Firebase tazzi-food.</string>
+
+    <!-- Preserved Platform Architecture Screen -->
+    <string name="platform_screen_title">Arquitetura da Plataforma</string>
+    <string name="platform_session_title">Estado de Autenticação</string>
+    <string name="platform_session_standby">Modo de apresentação</string>
+    <string name="platform_session_desc">A camada de sessão do usuário já está estruturada via AuthRepository para receber o Firebase Authentication na próxima etapa, sem criação de contas simuladas.</string>
+    <string name="platform_modules_title">Prontidão da Arquitetura</string>
+    <string name="platform_modules_subtitle">Módulos organizados por camadas para evolução segura do produto.</string>
+    <string name="module_status_ready">Base estruturada</string>
+    <string name="module_status_next_phase">Próxima etapa</string>
+    <string name="module_ui_title">Design System e Navegação</string>
+    <string name="module_ui_desc">Jetpack Compose, Material 3, tipografia dedicada e tema institucional #101722 configurados.</string>
+    <string name="module_auth_title">Firebase Authentication</string>
+    <string name="module_auth_desc">Contrato de sessão e repositório desacoplados, prontos para login seguro de clientes.</string>
+    <string name="module_firestore_title">Cloud Firestore</string>
+    <string name="module_firestore_desc">Contrato de coleções (users, restaurants, menus, orders) definido para persistência em nuvem.</string>
+    <string name="module_payments_title">Pagamentos</string>
+    <string name="module_payments_desc">Deliberadamente fora do escopo inicial; reservado para implementação dedicada em etapa futura.</string>
+
+    <!-- Preserved Service Pillars & Experience Strings -->
+    <string name="pillar_curation_title">Curadoria Gastronômica</string>
+    <string name="pillar_curation_desc">Seleção criteriosa de cozinhas parceiras com foco em consistência culinária e apresentação impecável.</string>
+    <string name="pillar_logistics_title">Logística Sincronizada</string>
+    <string name="pillar_logistics_desc">Despacho coordenado ao tempo de preparo para reduzir espera e preservar a integridade de cada prato.</string>
+    <string name="pillar_experience_title">Experiência Objetiva</string>
+    <string name="pillar_experience_desc">Interface limpa, navegação direta e arquitetura desenhada para operar com fluidez em qualquer dispositivo Android.</string>
+    <string name="experience_screen_title">Como o Serviço Funciona</string>
+    <string name="experience_intro_title">Padrão operacional em quatro etapas</string>
+    <string name="experience_intro_body">Cada pedido na plataforma TAZZI FOOD seguirá um fluxo coordenado entre cozinha, despacho e entrega, garantindo previsibilidade do início ao recebimento.</string>
+    <string name="step_01_label">01</string>
+    <string name="step_01_title">Seleção e Cardápio Estruturado</string>
+    <string name="step_01_desc">Catálogo organizado por especialidade e tempo estimado de preparo, sem ruído visual.</string>
+    <string name="step_02_label">02</string>
+    <string name="step_02_title">Confirmação e Preparo Dedicado</string>
+    <string name="step_02_desc">Comunicação direta com a cozinha parceira para alinhar o ponto exato de saída do pedido.</string>
+    <string name="step_03_label">03</string>
+    <string name="step_03_title">Transporte com Cuidado Térmico</string>
+    <string name="step_03_desc">Rotas otimizadas e acondicionamento adequado para manter textura e temperatura originais.</string>
+    <string name="step_04_label">04</string>
+    <string name="step_04_title">Recebimento com Transparência</string>
+    <string name="step_04_desc">Acompanhamento claro do status operacional em tempo real nas próximas etapas da plataforma.</string>
+    <string name="experience_scope_notice_title">Escopo da Primeira Entrega</string>
+    <string name="experience_scope_notice_body">Esta versão apresenta a identidade, o marketplace consumidor e a base técnica do aplicativo. Pedidos ao vivo e pagamentos serão habilitados nas próximas fases.</string>
+</resources>
