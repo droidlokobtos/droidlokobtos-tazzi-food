@@ -32,7 +32,11 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.firestore
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -53,6 +57,7 @@ class FirebaseAuthRepository(
     private val appContext = context.applicationContext
     private val _sessionState = MutableStateFlow<UserSessionState>(UserSessionState.Unauthenticated)
     override val sessionState: StateFlow<UserSessionState> = _sessionState.asStateFlow()
+    private val sessionScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val authInstance: FirebaseAuth?
     private val firestoreInstance: FirebaseFirestore?
@@ -62,7 +67,13 @@ class FirebaseAuthRepository(
         get() = authInstance != null && firestoreInstance != null
 
     private val authStateListener = FirebaseAuth.AuthStateListener { firebaseAuth ->
-        _sessionState.value = firebaseAuth.currentUser.toSessionState()
+        val user = firebaseAuth.currentUser
+        if (user == null) {
+            _sessionState.value = UserSessionState.Unauthenticated
+        } else {
+            _sessionState.value = user.toSessionState()
+            sessionScope.launch { refreshSessionState(user) }
+        }
     }
 
     init {
@@ -91,7 +102,10 @@ class FirebaseAuthRepository(
         val auth = authInstance ?: return Result.failure(FirebaseNotConfiguredException())
         return try {
             val result = auth.signInWithEmailAndPassword(email, password).await()
-            result.user?.let { syncUserProfileToFirestore(it, overrideDisplayName = null) }
+            result.user?.let {
+                syncUserProfileToFirestore(it, overrideDisplayName = null)
+                refreshSessionState(it)
+            }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -116,8 +130,8 @@ class FirebaseAuthRepository(
                 user.updateProfile(profileUpdates).await()
                 user.reload().await()
                 val refreshedUser = auth.currentUser ?: user
-                _sessionState.value = refreshedUser.toSessionState(fallbackName = name)
                 syncUserProfileToFirestore(refreshedUser, overrideDisplayName = name)
+                refreshSessionState(refreshedUser, fallbackName = name)
             }
             Result.success(Unit)
         } catch (e: CancellationException) {
@@ -147,7 +161,10 @@ class FirebaseAuthRepository(
         return try {
             val credential = GoogleAuthProvider.getCredential(idToken, null)
             val result = auth.signInWithCredential(credential).await()
-            result.user?.let { syncUserProfileToFirestore(it, overrideDisplayName = null) }
+            result.user?.let {
+                syncUserProfileToFirestore(it, overrideDisplayName = null)
+                refreshSessionState(it)
+            }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -239,6 +256,55 @@ class FirebaseAuthRepository(
      * Persiste apenas metadados não sensíveis do cliente autenticado em users/{uid}.
      * Nunca grava senhas ou segredos no Cloud Firestore.
      */
+    /**
+     * Resolve o perfil administrativo no documento administrators/{uid}.
+     * O aplicativo só reconhece o Master quando o e-mail está verificado e
+     * os três atributos de autoridade correspondem ao registro ativo.
+     * Falhas de leitura mantêm a sessão como cliente, sem conceder privilégios.
+     */
+    private suspend fun refreshSessionState(
+        user: FirebaseUser,
+        fallbackName: String? = null,
+    ) {
+        val baseSession = user.toSessionState(fallbackName)
+        val db = firestoreInstance
+        if (db == null || !user.isEmailVerified) {
+            _sessionState.value = baseSession
+            return
+        }
+
+        try {
+            val snapshot = db.collection(FirestoreSchemaContract.Collections.ADMINISTRATORS)
+                .document(user.uid)
+                .get()
+                .await()
+            val data = snapshot.data
+            val level = data?.get("level") as? String
+            val rank = (data?.get("rank") as? Number)?.toInt()
+            val isActive = data?.get("isActive") as? Boolean == true
+            val isMaster = snapshot.exists() && isActive && level == "master" && rank == 0
+            val permissions = (data?.get("permissions") as? List<*>)
+                ?.filterIsInstance<String>()
+                ?.toSet()
+                .orEmpty()
+
+            _sessionState.value = if (isMaster) {
+                baseSession.copy(
+                    isAdmin = true,
+                    adminLevel = level,
+                    adminRank = rank,
+                    adminPermissions = permissions,
+                )
+            } else {
+                baseSession
+            }
+        } catch (_: Exception) {
+            // Usuários sem registro administrativo podem receber PERMISSION_DENIED
+            // pelas regras de leitura; isso deve mantê-los como clientes comuns.
+            _sessionState.value = baseSession
+        }
+    }
+
     private suspend fun syncUserProfileToFirestore(
         user: FirebaseUser,
         overrideDisplayName: String?,
