@@ -502,6 +502,13 @@ private fun AuthenticatedProfileCard(
                         style = MaterialTheme.typography.bodyMedium,
                         color = TazziTextSecondary,
                     )
+                    if (session.isAdmin && session.adminLevel == "master" && session.adminRank == 0) {
+                        Text(
+                            text = "ADM MASTER • ACESSO ADMINISTRATIVO",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TazziAccent,
+                        )
+                    }
                 }
             }
 
