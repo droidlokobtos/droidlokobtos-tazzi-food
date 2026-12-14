@@ -72,7 +72,9 @@ class FirebaseAuthRepository(
             _sessionState.value = UserSessionState.Unauthenticated
         } else {
             _sessionState.value = user.toSessionState()
-            sessionScope.launch { refreshSessionState(user) }
+            sessionScope.launch {
+                refreshSessionState(user)
+            }
         }
     }
 
@@ -256,6 +258,7 @@ class FirebaseAuthRepository(
      * Persiste apenas metadados não sensíveis do cliente autenticado em users/{uid}.
      * Nunca grava senhas ou segredos no Cloud Firestore.
      */
+
     /**
      * Resolve o perfil administrativo no documento administrators/{uid}.
      * O aplicativo só reconhece o Master quando o e-mail está verificado e
@@ -288,8 +291,11 @@ class FirebaseAuthRepository(
                 ?.toSet()
                 .orEmpty()
 
+            if (authInstance?.currentUser?.uid != user.uid) return
             _sessionState.value = if (isMaster) {
                 baseSession.copy(
+                    displayName = (data?.get("displayName") as? String)
+                        ?.takeIf { it.isNotBlank() } ?: baseSession.displayName,
                     isAdmin = true,
                     adminLevel = level,
                     adminRank = rank,
@@ -301,7 +307,9 @@ class FirebaseAuthRepository(
         } catch (_: Exception) {
             // Usuários sem registro administrativo podem receber PERMISSION_DENIED
             // pelas regras de leitura; isso deve mantê-los como clientes comuns.
-            _sessionState.value = baseSession
+            if (authInstance?.currentUser?.uid == user.uid) {
+                _sessionState.value = baseSession
+            }
         }
     }
 
