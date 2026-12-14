@@ -8,6 +8,7 @@ package com.tazzifood.app.data.firebase
 object FirestoreSchemaContract {
     object Collections {
         const val USERS = "users"
+        const val ADMINISTRATORS = "administrators"
         const val RESTAURANTS = "restaurants"
         const val ORDERS = "orders"
         const val PROMOTIONS = "promotions"
