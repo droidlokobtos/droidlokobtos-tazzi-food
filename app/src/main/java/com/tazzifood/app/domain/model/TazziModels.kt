@@ -48,5 +48,9 @@ sealed interface UserSessionState {
         val uid: String,
         val displayName: String,
         val email: String,
+        val isAdmin: Boolean = false,
+        val adminLevel: String? = null,
+        val adminRank: Int? = null,
+        val adminPermissions: Set<String> = emptySet(),
     ) : UserSessionState
 }
